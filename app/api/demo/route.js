@@ -21,5 +21,11 @@ export async function POST(req){try{const b=await req.json().catch(()=>({}));con
  const ip=crypto.createHash('sha256').update('demo:'+(req.headers.get('x-forwarded-for')||'').split(',')[0].trim()).digest('hex').slice(0,24),gun=new Date(Date.now()-864e5).toISOString();
  const {count}=await adminSb.from('webhook_events').select('id',{count:'exact',head:true}).eq('type','demo_istemci_hata').eq('payload->>ip',ip).gte('created_at',gun);
  const {count:top}=await adminSb.from('webhook_events').select('id',{count:'exact',head:true}).eq('type','demo_istemci_hata').gte('created_at',gun);
- if((count||0)<20&&(top||0)<2000)await adminSb.from('webhook_events').insert({type:'demo_istemci_hata',payload:{ip,hata:m,tip:String(b.tip||'').slice(0,20),ua:String(req.headers.get('user-agent')||'').slice(0,120)}});
+ if((count||0)<20&&(top||0)<2000){
+  // TEŞHİS: tarayıcı sadece "Meeting has ended" der; asıl sebebi (endedReason) Vapi'den okuyup kayda ekle. Sadece demo asistanlarının çağrılarına bakılır.
+  let vapi=null;try{const {vapiIstek}=await import('@/lib/vapi');const {data:dm}=await adminSb.from('sistem_ayarlari').select('deger').eq('anahtar','demo').maybeSingle();
+   const demoIds=new Set(Object.values(dm?.deger?.sektor||{}));const cid=/^[0-9a-f-]{36}$/i.test(String(b.cagri||''))?String(b.cagri):null;
+   const r=cid?await vapiIstek('/call/'+cid):await vapiIstek('/call?limit=5');const l=(Array.isArray(r.d)?r.d:r.d?[r.d]:[]).filter(c=>demoIds.has(c.assistantId));
+   vapi=l.slice(0,2).map(c=>({id:c.id,sebep:c.endedReason||null,durum:c.status,sure:c.startedAt&&c.endedAt?Math.round((new Date(c.endedAt)-new Date(c.startedAt))/1000):null,mesaj:String(c.endedMessage||c.messages?.find?.(x=>/error/i.test(x.role||''))?.message||'').slice(0,200)||null}));}catch{}
+  await adminSb.from('webhook_events').insert({type:'demo_istemci_hata',payload:{ip,hata:m,tip:String(b.tip||'').slice(0,20),ua:String(req.headers.get('user-agent')||'').slice(0,120),vapi}});}
  return NextResponse.json({ok:true});}catch{return NextResponse.json({ok:true});}}

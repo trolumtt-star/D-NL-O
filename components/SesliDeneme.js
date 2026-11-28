@@ -9,7 +9,8 @@ function hataMetni(e){const g=new Set();let bul='';const yur=(x,d)=>{if(bul||x==
 function anlasilir(m){if(/wallet|balance|credit|bakiye/i.test(m))return 'Asistan şu an kullanılamıyor (servis bakiyesi). Lütfen biraz sonra tekrar deneyin.';
  if(/permission|NotAllowed|microphone/i.test(m))return 'Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofona izin verin.';
  if(/meeting has ended|ejected|ended/i.test(m))return 'Görüşme sona erdi.';return m.slice(0,160);}
-function hataBildir(m,tip){try{fetch('/api/demo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({hata:String(m).slice(0,400),tip}),keepalive:true});}catch{}}
+let sonCagri=null,cagriBas=0;
+function hataBildir(m,tip){try{fetch('/api/demo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({hata:String(m).slice(0,400),tip,cagri:sonCagri}),keepalive:true});}catch{}}
 export default function SesliDeneme({benim=false,tok=null,kisa=false,ayar=null,onCagri=null,onDurum=null,yaziGizle=false,altMetin=null,sektor=null}){
  const [d,setD]=useState('hazir'),[hata,setHata]=useState(''),[v,setV]=useState(1),[sn,setSn]=useState(0),[yazi,setYazi]=useState([]),[ad,setAd]=useState('');
  const vr=useRef(null),t0=useRef(0),kutu=useRef(null);
@@ -22,11 +23,11 @@ export default function SesliDeneme({benim=false,tok=null,kisa=false,ayar=null,o
   try{const r=await fetch('/api/demo'+(benim?'?benim=1':sektor?'?s='+encodeURIComponent(sektor):''),{headers:tok?{authorization:'Bearer '+await tok()}:{}});const j=await r.json();if(!r.ok)throw new Error(j.error||'Bağlantı hatası');setAd(j.ad||'');
    const {default:Vapi}=await import('@vapi-ai/web');const vapi=new Vapi(j.publicKey);vr.current=vapi;
    vapi.on('call-start',()=>{t0.current=Date.now();setSn(0);setD('konusuyor');});
-   vapi.on('call-end',()=>{setD('bitti');setV(1);});
+   vapi.on('call-end',()=>{setD('bitti');setV(1);if(cagriBas&&Date.now()-cagriBas<8000)hataBildir('Görüşme 8 saniyeden kısa sürede bitti','erken');});
    vapi.on('volume-level',x=>setV(1+Math.min(1,x*2.2)*.35));
    vapi.on('message',m=>{if(m?.type==='transcript'&&m.transcriptType==='final')setYazi(y=>[...y.slice(-11),{r:m.role==='user'?'u':'a',m:m.transcript}]);});
    vapi.on('error',e=>{const m=hataMetni(e);hataBildir((e?.type?e.type+': ':'')+m,'olay');setHata(anlasilir(m));setD('bitti');});
-   const c=await vapi.start(j.assistantId,ayar||undefined);if(c?.id)onCagri?.(c.id);}
+   cagriBas=Date.now();const c=await vapi.start(j.assistantId,ayar||undefined);if(c?.id){sonCagri=c.id;onCagri?.(c.id);}}
   catch(e){const m=(e?.name&&/NotAllowed/i.test(e.name))?'permission':hataMetni(e);if(m!=='permission')hataBildir(m,'baslat');setHata(anlasilir(m)||'Görüşme başlatılamadı.');setD('hazir');}};
  const metin={hazir:benim?'Asistanını dene':'Asistanla konuş',baglaniyor:'Bağlanıyor…',konusuyor:'Dinliyor… konuşabilirsin',bitti:'Görüşme bitti'}[d];
  return <div className="ks-ses">
