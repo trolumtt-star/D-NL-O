@@ -9,7 +9,7 @@ export default function AsistanAyar({tok,siparis}){
  const doldur=j=>{setD(p=>({...j,mesajDurum:j.mesajDurum??p?.mesajDurum}));setF({tatil:j.tatil.aktif,tmesaj:j.tatil.mesaj||'',kara:(j.kara_liste||[]).map(n=>'0'+n).join('\n'),kamp:j.kampanya.aktif,kmetin:j.kampanya.metin||'',bilgi:j.bilgi||'',
   ad:j.asistan.ad||'',kisilik:j.asistan.kisilik||'',maxdk:j.gorusme.max_dk||0,yavas:!!j.gorusme.yavas,kkapali:!!j.gorusme.kayit_kapali,km:j.teslimat_km||0,acil:j.acil_tanim||'',
   aktarma:j.aktarma_no?'0'+String(j.aktarma_no).slice(-10):'',hat:j.hatirlatma||'yok',smsOnay:!!j.sms_onay,ep:!!j.eposta_ozet.aktif,epAdres:j.eposta_ozet.adres||'',cikis:j.cikis?.url||'',yorum:!!j.yorum.aktif,yorumLink:j.yorum.link||'',waOto:!!j.wa_oto,
-  sgGizli:j.siparis_guvenlik?.gizli!==false,sgTL:j.siparis_guvenlik?.yeniTL??600,sgSaat:j.siparis_guvenlik?.saatlik??3});};
+  sgGizli:j.siparis_guvenlik?.gizli!==false,sgTL:j.siparis_guvenlik?.yeniTL??600,sgSaat:j.siparis_guvenlik?.saatlik??3,hTur:j.hitap?.tur||'resmi',hE:j.hitap?.erkek||'',hK:j.hitap?.kadin||'',hSen:!!j.hitap?.sen,hEn:j.hitap?.enerji||'neseli'});};
  const gYukle=()=>req('/api/google/baglan','GET').then(setGt).catch(()=>{});const sYukle=()=>req('/api/ses-kopya','GET').then(setOs).catch(()=>{});
  useEffect(()=>{api('GET').then(doldur).catch(e=>setMsg({genel:e.message}));gYukle();sYukle();
   try{const q=new URLSearchParams(location.search).get('takvim');if(q)setMsg({takvim:q==='ok'?'Google Takvim bağlandı.':'Google Takvim bağlanamadı, tekrar deneyin.'});}catch{}},[]);
@@ -23,6 +23,13 @@ export default function AsistanAyar({tok,siparis}){
   <div className="card sec2"><h2>Asistanın kimliği</h2><p className="mut">Asistana bir isim ve konuşma tarzı verin. Açılışta "Ben yapay zeka asistanı Ayşe" der; yapay zeka olduğunu gizlemez.</p>
    <div className="frm"><label>Adı<input value={f.ad} maxLength={30} onChange={e=>setF({...f,ad:e.target.value})} placeholder="ör. Ayşe"/></label>
    <label>Konuşma tarzı<input value={f.kisilik} maxLength={300} onChange={e=>setF({...f,kisilik:e.target.value})} placeholder="ör. Samimi, esprili, kısa cümleler"/></label>{btn('asistan',{ad:f.ad,kisilik:f.kisilik},'Kaydedildi.')}</div>{M('asistan')}</div>
+  <div className="card sec2"><h2>Hitap ve enerji</h2><p className="mut">Asistan müşterinize nasıl hitap etsin, ne kadar neşeli konuşsun? Ek sadece adı açıkça erkek ya da kadın adı olanlarda kullanılır (Deniz, Umut gibi adlarda sadece adıyla hitap eder).</p>
+   <div className="frm"><label>Hitap<select value={f.hTur} onChange={e=>setF({...f,hTur:e.target.value})}>{[['resmi','Ahmet Bey / Ayşe Hanım'],['abi','Ahmet abi / Ayşe abla'],['reis','Ahmet reis / Ayşe Hanım (sen diye)'],['hocam','Ahmet hocam / Ayşe hocam'],['sade','Sadece adıyla'],['ozel','Kendim yazayım']].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+   {f.hTur==='ozel'&&<><label>Erkek müşteriye ek<input value={f.hE} maxLength={15} onChange={e=>setF({...f,hE:e.target.value})} placeholder="ör. reis, kanka, usta"/></label><label>Kadın müşteriye ek<input value={f.hK} maxLength={15} onChange={e=>setF({...f,hK:e.target.value})} placeholder="ör. abla, Hanım"/></label></>}
+   <label>Konuşma enerjisi<select value={f.hEn} onChange={e=>setF({...f,hEn:e.target.value})}><option value="neseli">Neşeli ve heyecanlı</option><option value="normal">Sıcak ve ölçülü</option><option value="sakin">Sakin ve yumuşak</option></select></label></div>
+   {f.hTur==='ozel'&&ck('hSen','Müşteriye "sen" diye konuş')}
+   <p className="mut" style={{fontSize:'.85rem'}}>Örnek açılış (tekrar arayan müşteri): <b>{(f.hEn==='neseli'?'Ooo ':'Merhaba ')+'Ahmet'+(()=>{const e={resmi:'Bey',abi:'abi',reis:'reis',hocam:'hocam',sade:''}[f.hTur]??f.hE;return e?' '+e:'';})()+', hoş geldin'+((f.hTur==='reis'||(f.hTur==='ozel'&&f.hSen))?'':'iz')+'!'}</b></p>
+   {btn('hitap',{tur:f.hTur,erkek:f.hE,kadin:f.hK,sen:f.hSen,enerji:f.hEn},'Kaydedildi, bir sonraki aramadan itibaren geçerli.')}{M('hitap')}</div>
   <div className="card sec2"><h2>Görüşme ayarları</h2>
    <div className="frm"><label>Görüşme süresi sınırı<select value={f.maxdk} onChange={e=>setF({...f,maxdk:+e.target.value})}>{[0,3,5,8,10,15,20].map(n=><option key={n} value={n}>{n?n+' dakika':'Sınır yok'}</option>)}</select></label></div>
    {ck('yavas','Yavaş ve net konuş (yaşlı müşteriler için)')}{ck('kkapali','Ses kaydı tutma (sadece yazılı not kalır)')}

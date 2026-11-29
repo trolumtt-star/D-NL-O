@@ -1,4 +1,4 @@
-import {vapiGizli,vapiIzin,basliktan} from '@/lib/gizli';import {NextResponse} from 'next/server';import {adminSb} from '@/lib/admin';import {e164} from '@/lib/vapi';import {paketOf} from '@/lib/paket';import {testYakala} from '@/lib/yonlendirme';import {alisverisSayisi,sadakatAyar,sadakatMetni,izinliMi,geriAyar,ekSatisAyar,patronMu} from '@/lib/buyume';
+import {hitapAyar,hitapAd,hitapDegisken,ENERJI_SES} from '@/lib/hitap';import {vapiGizli,vapiIzin,basliktan} from '@/lib/gizli';import {NextResponse} from 'next/server';import {adminSb} from '@/lib/admin';import {e164} from '@/lib/vapi';import {paketOf} from '@/lib/paket';import {testYakala} from '@/lib/yonlendirme';import {alisverisSayisi,sadakatAyar,sadakatMetni,izinliMi,geriAyar,ekSatisAyar,patronMu} from '@/lib/buyume';
 // Bu numarada şu an süren (bu arama hariç) kaç arama var? Vapi'ye sorulur; cevap gelmezse sınır uygulanmaz.
 const AKTIF=new Set(['queued','ringing','in-progress']);
 async function aktifSayisi(pid,buId){const key=process.env.VAPI_API_KEY;if(!key)return 0;
@@ -58,15 +58,19 @@ export async function POST(req){
    // Asistanın promptundaki {{kampanya}}, {{bilgi}}, {{kapali}} değişkenleri her aramada buradan dolar.
    // İşletme bilgisi (adres, saatler, servis bölgesi, SSS) her pakette gider; Büyük+ pakette uzun bilgi bankası (4000 karakter).
    const vv={kampanya:pk.kampanya&&st.kampanya?.aktif?String(st.kampanya.metin||''):'',bilgi:String(st.bilgi||'').slice(0,pk.bilgi?4000:1500),kapali:'',musteriAdi:'',sonIslem:'',aramaSayisi:'0'};
+   const hi=hitapAyar(st);Object.assign(vv,hitapDegisken(hi));
    const ov={},go=st.gorusme||{},ad=String(st.asistan?.ad||'').trim();
    const kayitCumle=go.kayit_kapali?'görüşme notlarımız hizmet kalitesi için tutulmaktadır':'görüşmemiz hizmet kalitesi için kaydedilmektedir';
    Object.assign(vv,{asistanAdi:ad,kisilik:String(st.asistan?.kisilik||''),acilTanim:String(st.acil_tanim||''),maxDk:go.max_dk?String(go.max_dk):'',hatirlatma:'',randevuSaati:'',izinli:'',geriArama:'',patron:'',cokDil:pk.cokDil&&st.cok_dil?.aktif?'evet':'',ekSatis:(()=>{const e=ekSatisAyar(st);return pk.ekSatis&&e.aktif?(e.oneri||'siparişe/randevuya uyan, listede olan bir ürün veya hizmet'):'';})(),aktarma:pk.aktarma&&st.aktarma_no?'evet':''});
    // Görüşme ayarları: süre sınırı, ses kaydını kapatma, yavaş konuşma, özel ses
    if(go.max_dk>=2&&go.max_dk<=30)ov.maxDurationSeconds=go.max_dk*60;
    if(go.kayit_kapali)ov.artifactPlan={recordingEnabled:false};
-   const oz=pk.ozelSes&&st.ozel_ses?.voiceId&&st.ozel_ses.aktif!==false?{provider:'11labs',voiceId:st.ozel_ses.voiceId,model:'eleven_flash_v2_5',fallbackPlan:{voices:[{provider:'azure',voiceId:'tr-TR-EmelNeural'}]}}:null,ses=oz||(go.yavas&&st.vapi_voice?.provider?{...st.vapi_voice}:null);
+   const oz=pk.ozelSes&&st.ozel_ses?.voiceId&&st.ozel_ses.aktif!==false?{provider:'11labs',voiceId:st.ozel_ses.voiceId,model:'eleven_flash_v2_5',fallbackPlan:{voices:[{provider:'azure',voiceId:'tr-TR-EmelNeural'}]}}:null,ses=oz||((go.yavas||hi.enerji!=='neseli')&&st.vapi_voice?.provider?{...st.vapi_voice}:null);
    // Hız ayarı sadece desteklediğini bildiğimiz ses sağlayıcılarında gönderilir; diğerlerinde yavaşlık prompttaki kuralla sağlanır
-   if(ses){if(go.yavas&&['11labs','openai','azure','playht'].includes(ses.provider))ses.speed=0.85;if(oz||ses.speed)ov.voice=ses;}
+   if(ses){if(go.yavas&&['11labs','openai','azure','playht'].includes(ses.provider))ses.speed=0.85;
+    // Enerji seçimi ElevenLabs'te sesin duygusunu da değiştirir (neşeli = asistanda kurulu varsayılan)
+    if(ses.provider==='11labs'){Object.assign(ses,ENERJI_SES[hi.enerji]);ses.fallbackPlan=ses.fallbackPlan||{voices:[{provider:'azure',voiceId:'tr-TR-EmelNeural'}]};}
+    if(oz||ses.speed||(ses.provider==='11labs'&&hi.enerji!=='neseli'))ov.voice=ses;}
    vv.yavas=go.yavas?'evet':'';
    if(ad)ov.firstMessage=`Merhaba, ${biz.name||'hoş geldiniz'}, ben yapay zeka asistanı ${ad}. ${kayitCumle[0].toUpperCase()+kayitCumle.slice(1)}. Size nasıl yardımcı olabilirim?`;
    // KAPALI SAAT / TATİL: tatil modu açıksa veya (randevulu işletmede) çalışma saati dışındaysa açılış değişir
@@ -75,12 +79,12 @@ export async function POST(req){
    // SADIK MÜŞTERİ: aynı numara daha önce aradıysa ve adını biliyorsak açılışı kişiselleştir.
    if(pk.sadik&&arayan.length===10){try{
      const g=(gec||[]).find(x=>x.customer_name);
-     if(g){const ex=g.extracted||{};
+     if(g){const ex=g.extracted||{},ha=hitapAd(g.customer_name,hi)||g.customer_name,ns=hi.enerji==='neseli',sn=hi.sen;
       // Arayan numara taklit edilebildiği için geçmiş sipariş/şikayet sesli söylenmez; sadece asistanın bağlamına verilir.
       vv.musteriAdi=g.customer_name;vv.sonIslem=String(g.orders||ex.service||ex.interest||ex.reason||'').slice(0,160);vv.aramaSayisi=String((gec||[]).length);
-      ov.firstMessage=kap?`Hoş geldiniz ${g.customer_name}! ${biz.name||'İşletmemiz'} şu an kapalı ama ben buradayım; ${kayitCumle}. ${!st.tatil?.aktif&&st.working_hours?'Randevunuzu ayarlayayım mı?':'Talebinizi not alayım mı?'}`
-       :g.orders?`Merhaba ${g.customer_name}, tekrar hoş geldiniz! Ben ${biz.name||'işletmenin'} yapay zeka asistanı${ad?' '+ad:'yım'}, ${kayitCumle}. Her zamankinden mi hazırlayalım, yoksa bugün farklı bir şey mi?`
-       :`Hoş geldiniz ${g.customer_name}, sizi yeniden duymak çok güzel! Ben ${biz.name||'işletmenin'} yapay zeka asistanı${ad?' '+ad:'yım'}, ${kayitCumle}. Bugün nasıl yardımcı olabilirim?`;}
+      ov.firstMessage=kap?`Hoş geldin${sn?'':'iz'} ${ha}! ${biz.name||'İşletmemiz'} şu an kapalı ama ben buradayım; ${kayitCumle}. ${!st.tatil?.aktif&&st.working_hours?'Randevunu'+(sn?'':'zu')+' ayarlayayım mı?':'Talebini'+(sn?'':'zi')+' not alayım mı?'}`
+       :g.orders?`${ns?'Ooo ':'Merhaba '}${ha}, ${ns?'hoş geldin'+(sn?'':'iz')+'!':'tekrar hoş geldin'+(sn?'':'iz')+'!'} Ben ${biz.name||'işletmenin'} yapay zeka asistanı${ad?' '+ad:'yım'}, ${kayitCumle}. Her zamankinden mi hazırlayalım, yoksa bugün farklı bir şey mi?`
+       :`${ns?'Ooo ':''}Hoş geldin${sn?'':'iz'} ${ha}, ${sn?'seni':'sizi'} yeniden duymak çok güzel! Ben ${biz.name||'işletmenin'} yapay zeka asistanı${ad?' '+ad:'yım'}, ${kayitCumle}. Bugün nasıl yardımcı olabilirim?`;}
    }catch{}}
    // SADAKAT ve KAMPANYA İZNİ: kaçıncı alışverişi olduğu kampanya değişkenine eklenir (asistan kesinleşince bir kez söyler)
    if(arayan.length===10){try{const [as,iz]=sad;
