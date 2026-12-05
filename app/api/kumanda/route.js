@@ -1,10 +1,10 @@
 // Dinlio Kumanda API (telefondaki gizli admin uygulaması). Google + 2 adımlı admin oturumu şart; her işlem ayrıca parmak izi / Face ID ister.
 import {NextResponse} from 'next/server';import {adminSb,requireAdmin} from '@/lib/admin';import {istekAc,cihazKaydet,onayDogrula,rpBilgi} from '@/lib/kumanda';import {anla,hazirla,yap,panelIstegi} from '@/lib/kumandaBot';
-import {kodKullan,kodDurum,kilitDurum} from '@/lib/adminKalkan';import {istekBilgi} from '@/lib/adminGiris';
+import {kodKullan,kodDurum,kilitDurum,kumandaAcik} from '@/lib/adminKalkan';import {istekBilgi} from '@/lib/adminGiris';
 export const dynamic='force-dynamic';export const maxDuration=60;
 const hata=(m,s=400)=>NextResponse.json({error:m},{status:s});
 const kayitEt=async(tur,payload)=>{try{await adminSb.from('webhook_events').insert({type:'kumanda',payload:{tur,...payload}});}catch{}};
-export async function GET(req){let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
+export async function GET(req){if(!kumandaAcik())return hata('Kumanda şu an kapalı.',404);let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
  const {data:c}=await adminSb.from('kumanda_cihaz').select('id,ad,olusturma,son_kullanim').order('olusturma');const k=await kilitDurum();
  let ozet=null;if(new URL(req.url).searchParams.get('ozet')){const [{data:bz},{data:od},{data:tl}]=await Promise.all([
   adminSb.from('businesses').select('id,name,username,status,quota_minutes_total,quota_seconds_used,plan').order('created_at',{ascending:false}).limit(200),
@@ -12,7 +12,7 @@ export async function GET(req){let u;try{u=await requireAdmin(req,{kilitServis:t
   adminSb.from('business_requests').select('id,business_name,contact_name,phone,business_type,status,created_at').in('status',['new']).order('created_at',{ascending:false}).limit(30)]);
   ozet={isletmeler:bz||[],odemeler:(od||[]).map(o=>({...o,isletme:o.businesses?.name||''})),talepler:tl||[]};}
  return NextResponse.json({ozet,cihazlar:c||[],kilitli:!!k,kilitSebep:k?.sebep||'',kod:await kodDurum(),rpId:rpBilgi(req).rpId,kullanici:u.id});}
-export async function POST(req){let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
+export async function POST(req){if(!kumandaAcik())return hata('Kumanda şu an kapalı.',404);let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
  const x=await req.json().catch(()=>({}));
  try{
   if(x.islem==='kayit_baslat'){const d=await kodDurum();if(!d.kalan)throw new Error('Önce bilgisayardaki admin panelinden kurtarma kodlarını oluştur (Genel bakış → Kalkan ve kurtarma).');

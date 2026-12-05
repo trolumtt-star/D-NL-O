@@ -18,7 +18,7 @@ export default function AdminKilit({tok,ekran=false,acildi,cikis}){
   <p className="mut" style={{fontSize:'.8rem',marginTop:14}}>Kodların hiçbiri yoksa: Supabase panelinden kilidi kaldırabilirsin (kurtarma rehberindeki son yol).</p>
   <button className="g" style={{marginTop:6}} onClick={cikis}>Çıkış yap</button></div></div>;
  return <div className="card sec2"><h2>🛡 Kalkan ve kurtarma</h2>
-  <p className="mut" style={{fontSize:'.85rem'}}>Panele biri sızarsa kalkan paneli otomatik kilitler ve bütün oturumları kapatır. Kilit sebepleri: yurt dışından erişim, hesabına yeni doğrulama cihazı eklenmesi, 10 dakikada çok fazla hassas işlem (toplu silme, yedek indirme, anahtar değiştirme…). Kilidi sadece kâğıttaki kurtarma koduyla açabilirsin; panele sızan biri bu kodları göremez, değiştiremez.</p>
+  <p className="mut" style={{fontSize:'.85rem'}}>{d?.otoKilit?'Panele biri sızarsa kalkan paneli otomatik kilitler ve bütün oturumları kapatır (yurt dışından erişim, yeni doğrulama cihazı, kısa sürede çok fazla hassas işlem). Kilidi kâğıttaki kurtarma koduyla açarsın.':'Şüpheli bir hareket olursa (yurt dışından erişim, hesabına yeni doğrulama cihazı eklenmesi, kısa sürede çok fazla hassas işlem) telefonuna bildirim gelir. Otomatik kilit şu an kapalı; istersen aşağıdan paneli elle kilitleyebilirsin. Kilidi kâğıttaki kurtarma koduyla açarsın.'}</p>
   {!d?<p className="mut">{m||'Yükleniyor…'}</p>:<>
    <h3 style={{marginTop:12}}>Kurtarma kodları</h3>
    {d.kod.var?<p style={{margin:'6px 0'}}><b>{d.kod.kalan}</b> / 10 kod kullanılmadı · oluşturma: {new Date(d.kod.tarih).toLocaleDateString('tr-TR')}{d.kod.kalan<=3&&<b style={{color:'#b91c1c'}}> · Az kaldı, yenile!</b>}</p>
@@ -31,8 +31,8 @@ export default function AdminKilit({tok,ekran=false,acildi,cikis}){
    :<div className="row" style={{justifyContent:'flex-start',gap:8,flexWrap:'wrap',marginTop:6}}>
      {d.kod.kalan>0&&<input value={eski} onChange={e=>setEski(e.target.value)} placeholder="Mevcut kodlardan biri" autoComplete="off" style={{maxWidth:220}}/>}
      <button disabled={bz==='kod_uret'||(d.kod.kalan>0&&!eski)} onClick={async()=>{const j=await is('kod_uret',{eskiKod:eski});if(j){setYeni(j.kodlar);setEski('');yukle();}}}>{d.kod.var?'Yeni kodlar oluştur':'Kurtarma kodlarını oluştur'}</button></div>}
-   <h3 style={{marginTop:16}}>📱 Telefon Kumandası</h3>
-   <p className="mut" style={{fontSize:'.85rem'}}>Telefonunda <b>{typeof location!=='undefined'?location.origin:''}/kumanda</b> adresini aç, Google ile gir, kâğıttaki bir kurtarma koduyla telefonunu kaydet ve "Ana ekrana ekle". Kayıttan sonra tehlikeli işlemler (işletme silme, ödeme onayı, kota/paket/durum değişikliği, gizli anahtar, yedek indirme, kurtarma kodu, bütçe) bu panelde çalışmaz; sadece telefondan, yazışıp parmak izi / Face ID ile onaylayarak yapılır.</p>
+   {d.kumanda&&<><h3 style={{marginTop:16}}>📱 Telefon Kumandası</h3>
+   <p className="mut" style={{fontSize:'.85rem'}}>Telefonunda <b>{typeof location!=='undefined'?location.origin:''}/kumanda</b> adresini aç, Google ile gir, kâğıttaki bir kurtarma koduyla telefonunu kaydet ve "Ana ekrana ekle". Kayıttan sonra tehlikeli işlemler (işletme silme, ödeme onayı, kota/paket/durum değişikliği, gizli anahtar, yedek indirme, kurtarma kodu, bütçe) bu panelde çalışmaz; sadece telefondan, yazışıp parmak izi / Face ID ile onaylayarak yapılır.</p></>}
    <h3 style={{marginTop:16}}>Acil kilit linki</h3>
    <p className="mut" style={{fontSize:'.85rem'}}>Panele giremesen bile bu linkle paneli tek tuşla kilitlersin. Telefonuna (Google hesabından ayrı bir yere) kaydet.</p>
    {link?<p style={{wordBreak:'break-all',fontFamily:'ui-monospace,monospace',fontSize:'.8rem'}}>{link}</p>
