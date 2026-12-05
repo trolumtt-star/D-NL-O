@@ -1,5 +1,5 @@
 // Dinlio Kumanda API (telefondaki gizli admin uygulaması). Google + 2 adımlı admin oturumu şart; her işlem ayrıca parmak izi / Face ID ister.
-import {NextResponse} from 'next/server';import {adminSb,requireAdmin} from '@/lib/admin';import {istekAc,cihazKaydet,onayDogrula,rpBilgi} from '@/lib/kumanda';import {anla,hazirla,yap} from '@/lib/kumandaBot';
+import {NextResponse} from 'next/server';import {adminSb,requireAdmin} from '@/lib/admin';import {istekAc,cihazKaydet,onayDogrula,rpBilgi} from '@/lib/kumanda';import {anla,hazirla,yap,panelIstegi} from '@/lib/kumandaBot';
 import {kodKullan,kodDurum,kilitDurum} from '@/lib/adminKalkan';import {istekBilgi} from '@/lib/adminGiris';
 export const dynamic='force-dynamic';export const maxDuration=60;
 const hata=(m,s=400)=>NextResponse.json({error:m},{status:s});
@@ -21,7 +21,7 @@ export async function POST(req){let u;try{u=await requireAdmin(req,{kilitServis:
   if(x.islem==='kayit_bitir'){await cihazKaydet(req,x);const b=istekBilgi(req);await kayitEt('cihaz_eklendi',{ad:x.ad,konum:b.sehir+'/'+b.ulke,cihaz:b.cihaz});
    try{const {adminIs}=await import('@/lib/adminIs');await adminIs({tur:'guvenlik',anahtar:'kumanda_cihaz:'+Date.now(),baslik:'Kumanda\'ya yeni telefon eklendi',detay:`Ad: ${x.ad||'Telefon'} · ${b.sehir||'?'}, ${b.ulke||'?'} · ${b.cihaz}\nSen eklemediysen hemen Kumanda'dan sil ve paneli kilitle.`});}catch{}
    return NextResponse.json({ok:true});}
-  if(x.islem==='anla'||x.islem==='hizli'){const r=x.islem==='anla'?await anla(x.mesaj):await hazirla(x.komut||{});if(!r.eylem)return NextResponse.json({cevap:r.cevap});
+  if(x.islem==='anla'||x.islem==='hizli'||x.islem==='istek'){const r=x.islem==='anla'?await anla(x.mesaj):x.islem==='istek'?await panelIstegi(req,x):await hazirla(x.komut||{});if(!r.eylem)return NextResponse.json({cevap:r.cevap});
    const {data:c}=await adminSb.from('kumanda_cihaz').select('id');if(!c?.length)return NextResponse.json({cevap:'Önce bu telefonu Kumanda\'ya kaydet.'});
    const i=await istekAc('islem',r.eylem,r.ozet);return NextResponse.json({kart:{ozet:r.ozet,tehlike:r.tehlike,islem:r.eylem.islem},...i,ids:c.map(z=>z.id)});}
   if(x.islem==='onayla'){const s=await onayDogrula(req,x);const b=istekBilgi(req);

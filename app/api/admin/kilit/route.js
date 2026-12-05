@@ -9,6 +9,6 @@ export async function POST(req){const x=await req.json().catch(()=>({}));
  try{
   if(x.islem==='kilitle'){await requireAdmin(req,{kilitServis:true});await kilitle('Admin elle kilitledi',req,tok(req));return NextResponse.json({ok:true});}
   if(x.islem==='ac'){await requireAdmin(req,{kilitServis:true});await kilitAc(x.kod,req);return NextResponse.json({ok:true});}
-  if(x.islem==='kod_uret'){await requireAdmin(req);const kodlar=await kodUret(x.eskiKod);return NextResponse.json({ok:true,kodlar});}
+  if(x.islem==='kod_uret'){await requireAdmin(req);const {kumandaDogru}=await import('@/lib/kumanda');const kodlar=await kodUret(x.eskiKod,{parmakIzi:kumandaDogru(req)});return NextResponse.json({ok:true,kodlar});}
   if(x.islem==='acil_link'){await requireAdmin(req);return NextResponse.json({ok:true,url:SITE+'/api/acil-kilit?t='+imzala('acil-kilit')});}
   return hata('Geçersiz işlem');}catch(e){return hata(e.message,/Yetkisiz|Giriş/.test(e.message)?401:400);}}

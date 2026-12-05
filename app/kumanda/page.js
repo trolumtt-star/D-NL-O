@@ -71,7 +71,7 @@ export default function Kumanda(){
   {!d.kod.kalan&&<p style={{color:C.kirmizi,fontSize:14}}>Henüz kurtarma kodun yok. Önce bilgisayarda Admin → Genel bakış → Kalkan ve kurtarma'dan oluştur.</p>}
   {hata&&<p style={{color:C.kirmizi}}>{hata}</p>}</div>
   {d.cihazlar.length>0&&<p style={{color:C.soluk,fontSize:13,marginTop:12}}>Kayıtlı telefonlar: {d.cihazlar.map(c=>c.ad).join(', ')}</p>}</>);
- const sekmeler=<div style={{display:'flex',gap:6,marginBottom:10}}>{[['sohbet','💬 Sohbet'],['panel','📋 Panel']].map(([k,t])=><button key={k} onClick={()=>setSekme(k)} style={{flex:1,height:40,borderRadius:12,border:'1px solid '+C.cizgi,background:sekme===k?C.mavi:'transparent',color:C.yazi,fontWeight:700}}>{t}</button>)}</div>;
+ const sekmeler=<div style={{display:'flex',gap:6,marginBottom:10}}>{[['sohbet','💬 Sohbet'],['panel','📋 Hızlı'],['admin','🖥 Admin paneli']].map(([k,t])=><button key={k} onClick={()=>k==='admin'?location.assign('/admin'):setSekme(k)} style={{flex:1,height:40,borderRadius:12,border:'1px solid '+C.cizgi,background:sekme===k?C.mavi:'transparent',color:C.yazi,fontWeight:700}}>{t}</button>)}</div>;
  const kucuk=(ek={})=>({height:36,padding:'0 12px',borderRadius:10,border:'1px solid '+C.cizgi,background:'transparent',color:C.yazi,fontSize:13,fontWeight:600,...ek});
  const satir={background:C.kart,border:'1px solid '+C.cizgi,borderRadius:14,padding:12,display:'grid',gap:8};
  if(sekme==='panel'){const l=(oz?.isletmeler||[]).filter(b=>!ara||String(b.name+' '+(b.username||'')).toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr')));
