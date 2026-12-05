@@ -19,7 +19,7 @@ export default function AdminGuvenlik({tok,cikis}){
   {!y?<p className="mut">Yükleniyor…</p>:<>
    <p style={{margin:'6px 0'}}>{y.son?<>Son yedek: <b>{new Date(y.son.tarih).toLocaleString('tr-TR')}</b> · {kb(y.son.boyut)} · {y.son.sayim?.businesses||0} işletme, {y.son.sayim?.calls||0} arama</>:'Henüz yedek yok.'}</p>
    <div className="row" style={{justifyContent:'flex-start',gap:8,flexWrap:'wrap'}}><button disabled={bz} onClick={al}>{bz?'Yedekleniyor…':'Şimdi yedek al'}</button>
-    {y.liste.slice(0,4).map(x=><button key={x.ad} className="g" onClick={()=>indir(x.ad)}>⬇ {x.ad.slice(13,23)}</button>)}</div></>}
+    {y.liste.filter(x=>x.ad.startsWith('dinlio-yedek-')).slice(0,4).map(x=><button key={x.ad} className="g" onClick={()=>indir(x.ad)}>⬇ {x.ad.slice(13,23)}</button>)}</div></>}
   <h3 style={{marginTop:16}}>Son admin girişleri</h3>
   <p className="mut" style={{fontSize:'.85rem'}}>Yeni bir şehirden/ülkeden ya da yeni bir cihazdan girilince telefonuna bildirim gelir. Admin e-postanla şifreyle (Google'sız) girilmeye çalışılırsa da uyarı gelir.</p>
   {!g?<p className="mut">Yükleniyor…</p>:<div style={{display:'grid',gap:4,marginTop:6}}>

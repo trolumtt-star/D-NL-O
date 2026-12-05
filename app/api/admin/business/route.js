@@ -31,6 +31,9 @@ export async function PATCH(req){try{await requireAdmin(req);const {id,reset,pas
  // Durum admin tarafından değiştiyse (Durdur/Aç, kota reset, +dakika sonrası otomatik aktifleşme) Vapi numarasını da senkronla
  if('status' in d){if(d.status==='suspended')await durdur(id,new URL(req.url).origin);else await ac(id);}
  return NextResponse.json({ok:true});}catch(e){return err(e);}}
-export async function DELETE(req){try{await requireAdmin(req);const {id}=await req.json();const {data}=await adminSb.from('businesses').select('owner_id').eq('id',id).single();
+export async function DELETE(req){try{await requireAdmin(req);const {id}=await req.json();
+ // Silmeden önce o işletmenin bütün verisi sunucuya yedeklenir; yedek alınamazsa silme YAPILMAZ
+ try{await (await import('@/lib/yedek')).isletmeYedekAl(id,'admin silme');}catch(e){throw new Error('Silmeden önce yedek alınamadı, silme iptal edildi: '+(e?.message||e));}
+const {data}=await adminSb.from('businesses').select('owner_id').eq('id',id).single();
  for(const t of ['reservations','calls','webhook_events'])await adminSb.from(t).delete().eq('business_id',id);
  const {error:de}=await adminSb.from('businesses').delete().eq('id',id);if(de)throw de;if(data?.owner_id)await adminSb.auth.admin.deleteUser(data.owner_id);return NextResponse.json({ok:true});}catch(e){return err(e);}}
