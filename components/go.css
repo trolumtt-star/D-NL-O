@@ -151,3 +151,26 @@
 .tk-alt b{color:var(--ink)}
 
 @media (prefers-reduced-motion:reduce){.go *,.go *::before,.go *::after{animation:none!important;transition:none!important}}
+/* Canlı harita (müşteri takip) */
+.ch{position:relative;overflow:hidden;border-radius:22px;background:#0d0f14;border:1px solid rgba(255,31,61,.35);box-shadow:0 20px 50px -30px rgba(255,31,61,.7);touch-action:pan-y}
+.ch-karo{position:absolute;inset:0;filter:invert(.92) hue-rotate(180deg) saturate(.6) contrast(.92) brightness(.95)}
+.ch-karo img{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none}
+.ch-cizgi{position:absolute;inset:0;pointer-events:none}.ch-cizgi line{stroke:#ff4d63;stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round;opacity:.85}
+.ch-isaret{position:absolute;transform:translate(-50%,-50%);transition:left 4.5s linear,top 4.5s linear}
+.ch-kurye{width:44px;height:44px;display:grid;place-items:center}
+.ch-kurye span{position:relative;z-index:1;width:36px;height:36px;border-radius:50%;background:var(--red,#FF1F3D);display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 6px 18px rgba(255,31,61,.8);transition:transform .8s}
+.ch-kurye i{position:absolute;inset:-14px;border-radius:50%;background:rgba(255,31,61,.35);animation:chNabiz 1.8s ease-out infinite}
+@keyframes chNabiz{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+.ch-hedef span{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:3px solid var(--red,#FF1F3D);background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.5);font-size:18px}
+.ch-cikis{width:14px;height:14px;border-radius:50%;background:#9aa3ba;border:3px solid #fff}
+.ch-ortala{position:absolute;right:10px;bottom:34px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(10,10,12,.85);color:#fff;display:grid;place-items:center;cursor:pointer}
+.ch-telif{position:absolute;right:6px;bottom:4px;font-size:10px;color:#c8ccd6;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:6px}
+.tk-bilgi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tk-bilgi div{background:var(--surface,#111);border:1px solid var(--rule,rgba(255,255,255,.1));border-radius:16px;padding:10px 12px}
+.tk-bilgi b{display:block;font-family:var(--disp);font-size:1.25rem;letter-spacing:-.03em;color:#fff}
+.tk-bilgi small{color:var(--mute);font-size:.72rem}
+.go-canli{display:flex;align-items:center;gap:8px;font-size:.8rem;padding:8px 12px;border-radius:12px;margin-top:10px;background:rgba(46,230,107,.1);border:1px solid rgba(46,230,107,.35)}
+.go-canli.kapali{background:rgba(255,31,61,.12);border-color:rgba(255,31,61,.45)}
+.go-canli i{width:9px;height:9px;border-radius:50%;background:#2ee66b;box-shadow:0 0 0 0 rgba(46,230,107,.6);animation:goCanli 1.6s infinite}
+.go-canli.kapali i{background:#ff1f3d;animation:none}
+@keyframes goCanli{70%{box-shadow:0 0 0 8px rgba(46,230,107,0)}100%{box-shadow:0 0 0 0 rgba(46,230,107,0)}}

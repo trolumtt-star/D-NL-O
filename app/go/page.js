@@ -18,9 +18,9 @@ function Kaydir({yazi,onTamam,kapali}){const iz=useRef(null),bas=useRef(null),[x
  return <div ref={iz} className={'go-kaydir'+(s?' surukle':'')} style={{opacity:kapali?.6:1}} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
   <div className="iz" style={{width:x+58}}/><div className="yz" style={{opacity:1-x/(max()||1)}}>{yazi}</div><div className="top" style={{transform:`translateX(${x}px)`}}>➜</div></div>;}
 export default function Go(){
- const [tok,setTok]=useState(undefined),[d,setD]=useState(null),[busy,setBusy]=useState(''),[davet,setDavet]=useState(null),[f,setF]=useState({ad:'',tel:''}),[bildirim,setBildirim]=useState('yok'),[gps,setGps]=useState('');
+ const [tok,setTok]=useState(undefined),[d,setD]=useState(null),[busy,setBusy]=useState(''),[davet,setDavet]=useState(null),[f,setF]=useState({ad:'',tel:''}),[bildirim,setBildirim]=useState('yok'),[gps,setGps]=useState(''),[gonderildi,setGonderildi]=useState(0),[saat,setSaat]=useState(Date.now());
  const [toast,setToast]=useState(null),[kutla,setKutla]=useState(null),[yeni,setYeni]=useState(new Set()),[hedef,setHedef]=useState(1000);
- const tokR=useRef(null),sonKonum=useRef(0),onceki=useRef(null);
+ const tokR=useRef(null),sonKonum=useRef(0),onceki=useRef(null),sonNokta=useRef(null);
  const bildir=(t,h)=>{setToast({t,h,k:Date.now()});};
  useEffect(()=>{if(!toast)return;const i=setTimeout(()=>setToast(null),3200);return()=>clearTimeout(i);},[toast]);
  const api=async(m,body,qs='')=>{const r=await fetch('/api/go'+qs,{method:m,headers:{'content-type':'application/json',...(tokR.current?{authorization:'Bearer '+tokR.current}:{})},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));
@@ -36,11 +36,20 @@ export default function Go(){
   try{if('Notification' in window&&Notification.permission==='granted')navigator.serviceWorker?.getRegistration('/').then(r=>r?.pushManager.getSubscription()).then(s=>s&&setBildirim('acik'));}catch{}},[]);
  useEffect(()=>{if(!tok)return;yukle();const i=setInterval(()=>{if(document.visibilityState==='visible')yukle();},10000);const v=()=>document.visibilityState==='visible'&&yukle();document.addEventListener('visibilitychange',v);return()=>{clearInterval(i);document.removeEventListener('visibilitychange',v);};},[tok]);
  const yolda=!!d?.benim?.some(x=>x.durum==='yolda');
- useEffect(()=>{if(!yolda||!navigator.geolocation)return;let kilit=null;
-  const w=navigator.geolocation.watchPosition(p=>{setGps('');if(Date.now()-sonKonum.current<12000)return;sonKonum.current=Date.now();api('POST',{islem:'konum',lat:p.coords.latitude,lng:p.coords.longitude}).catch(()=>{});},
-   e=>setGps(e.code===1?'Konum izni kapalı. Müşteri sizi haritada göremiyor; tarayıcı ayarlarından konuma izin verin.':'Konum alınamıyor.'),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
-  navigator.wakeLock?.request('screen').then(k=>{kilit=k;}).catch(()=>{});
-  return()=>{navigator.geolocation.clearWatch(w);kilit?.release?.().catch(()=>{});};},[yolda]);
+ // CANLI KONUM: paket yoldayken konum 5 sn'de bir gönderilir. Kurye dursa bile (kırmızı ışık, apartman önü) son konum
+ // tekrar gönderilir; yoksa müşterinin haritasından kayboluyordu. Ekran açık kalır (uyku engeli), ekran açılınca hemen gönderir.
+ useEffect(()=>{if(!yolda||!navigator.geolocation)return;let kilit=null,bitti=false;
+  const gonder=(zorla)=>{const p=sonNokta.current;if(!p||(!zorla&&Date.now()-sonKonum.current<5000))return;sonKonum.current=Date.now();
+   api('POST',{islem:'konum',lat:p.lat,lng:p.lng}).then(()=>setGonderildi(Date.now())).catch(()=>{});};
+  const al=p=>{setGps('');sonNokta.current={lat:p.coords.latitude,lng:p.coords.longitude};gonder();};
+  const hata=e=>setGps(e.code===1?'Konum izni kapalı. Müşteri sizi haritada göremiyor; telefon ayarlarından bu siteye konum izni verin.':'Konum alınamıyor. Açık alana çıkın ya da konumu (GPS) açın.');
+  const w=navigator.geolocation.watchPosition(al,hata,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  const nabiz=setInterval(()=>{navigator.geolocation.getCurrentPosition(al,()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:8000});gonder(true);},8000);
+  const uyku=()=>navigator.wakeLock?.request('screen').then(k=>{kilit=k;}).catch(()=>{});uyku();
+  const gor=()=>{if(document.visibilityState==='visible'&&!bitti){uyku();navigator.geolocation.getCurrentPosition(p=>{al(p);gonder(true);},()=>{},{enableHighAccuracy:true,timeout:8000});}};
+  document.addEventListener('visibilitychange',gor);
+  return()=>{bitti=true;navigator.geolocation.clearWatch(w);clearInterval(nabiz);document.removeEventListener('visibilitychange',gor);kilit?.release?.().catch(()=>{});};},[yolda]);
+ useEffect(()=>{if(!yolda)return;const t=setInterval(()=>setSaat(Date.now()),1000);return()=>clearInterval(t);},[yolda]);
  const is=async(islem,cid)=>{const pk=d?.benim?.find(x=>x.id===cid);setBusy(islem+cid);
   try{al(await api('POST',{islem,cid}));
    if(islem==='teslim'){setKutla({tutar:pk?.ucret||0});navigator.vibrate?.([60,40,60,40,160]);setTimeout(()=>setKutla(null),2600);}
@@ -82,7 +91,8 @@ export default function Go(){
   <div className="go-mini"><div><p className="go-lbl">Bugün</p><b>{d.bugun.adet} paket</b></div><div><p className="go-lbl">7 gün</p><b>{tl(haftaTl)}</b></div><div><p className="go-lbl">7 gün</p><b>{d.hafta.adet} paket</b></div></div>
   {bildirim!=='acik'&&<div className="go-card go-cta" style={{marginTop:12}}><span className="go-zil">🔔</span><div style={{flex:1,minWidth:0}}><b>Paket gelince haber verelim</b><p className="go-mut">Uygulama kapalıyken de bildirim gelir.</p></div>
    <button className="go-btn" style={{width:'auto',height:44,padding:'0 16px',fontSize:'.9rem'}} disabled={busy==='push'} onClick={bildirimAc}>Aç</button></div>}
-  {gps&&yolda&&<div className="go-card go-err" style={{marginTop:12}}>📍 {gps}</div>}
+  {yolda&&(()=>{const y=gonderildi?Math.round((saat-gonderildi)/1000):null,canli=!gps&&y!=null&&y<30;
+   return <div className={'go-canli'+(canli?'':' kapali')} role="status"><i/>{gps?'📍 '+gps:canli?<span>Canlı konum paylaşılıyor · müşteri seni haritada görüyor <span className="go-mut">({y<3?'şimdi':y+' sn önce'})</span></span>:y==null?'Konum alınıyor…':'Konum '+y+' sn\'dir gönderilemedi. İnternetini ve konumunu kontrol et, uygulamayı açık tut.'}</div>;})()}
   {d.benim.length>0&&<div className="go-sec"><span>Teslimatın</span><span className="go-badge">{d.benim.length}</span></div>}
   {d.benim.map((x,i)=>{const p=x.durum==='yolda'?1:0;return <div key={x.id} className="go-card go-aktif" style={{'--i':i}}>
    <div className="go-row"><div style={{minWidth:0}}><div className="go-name">{x.isletme}</div><p className="go-mut">{x.durum==='yolda'?'Müşteriye gidiyorsun':'İşletmeden paketi al'}{x.km!=null?' · '+x.km+' km':''}</p></div><div className="go-price">{tl(x.ucret)}</div></div>
