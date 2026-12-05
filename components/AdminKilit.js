@@ -31,6 +31,8 @@ export default function AdminKilit({tok,ekran=false,acildi,cikis}){
    :<div className="row" style={{justifyContent:'flex-start',gap:8,flexWrap:'wrap',marginTop:6}}>
      {d.kod.kalan>0&&<input value={eski} onChange={e=>setEski(e.target.value)} placeholder="Mevcut kodlardan biri" autoComplete="off" style={{maxWidth:220}}/>}
      <button disabled={bz==='kod_uret'||(d.kod.kalan>0&&!eski)} onClick={async()=>{const j=await is('kod_uret',{eskiKod:eski});if(j){setYeni(j.kodlar);setEski('');yukle();}}}>{d.kod.var?'Yeni kodlar oluştur':'Kurtarma kodlarını oluştur'}</button></div>}
+   <h3 style={{marginTop:16}}>📱 Telefon Kumandası</h3>
+   <p className="mut" style={{fontSize:'.85rem'}}>Telefonunda <b>{typeof location!=='undefined'?location.origin:''}/kumanda</b> adresini aç, Google ile gir, kâğıttaki bir kurtarma koduyla telefonunu kaydet ve "Ana ekrana ekle". Kayıttan sonra tehlikeli işlemler (işletme silme, ödeme onayı, kota/paket/durum değişikliği, gizli anahtar, yedek indirme, kurtarma kodu, bütçe) bu panelde çalışmaz; sadece telefondan, yazışıp parmak izi / Face ID ile onaylayarak yapılır.</p>
    <h3 style={{marginTop:16}}>Acil kilit linki</h3>
    <p className="mut" style={{fontSize:'.85rem'}}>Panele giremesen bile bu linkle paneli tek tuşla kilitlersin. Telefonuna (Google hesabından ayrı bir yere) kaydet.</p>
    {link?<p style={{wordBreak:'break-all',fontFamily:'ui-monospace,monospace',fontSize:'.8rem'}}>{link}</p>
