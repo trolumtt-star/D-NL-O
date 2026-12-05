@@ -6,7 +6,12 @@ const hata=(m,s=400)=>NextResponse.json({error:m},{status:s});
 const kayitEt=async(tur,payload)=>{try{await adminSb.from('webhook_events').insert({type:'kumanda',payload:{tur,...payload}});}catch{}};
 export async function GET(req){let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
  const {data:c}=await adminSb.from('kumanda_cihaz').select('id,ad,olusturma,son_kullanim').order('olusturma');const k=await kilitDurum();
- return NextResponse.json({cihazlar:c||[],kilitli:!!k,kilitSebep:k?.sebep||'',kod:await kodDurum(),rpId:rpBilgi(req).rpId,kullanici:u.id});}
+ let ozet=null;if(new URL(req.url).searchParams.get('ozet')){const [{data:bz},{data:od},{data:tl}]=await Promise.all([
+  adminSb.from('businesses').select('id,name,username,status,quota_minutes_total,quota_seconds_used,plan').order('created_at',{ascending:false}).limit(200),
+  adminSb.from('dakika_siparisleri').select('kod,dakika,toplam_tl,yontem,durum,created_at,businesses(name)').in('durum',['bekliyor','bildirildi']).order('created_at',{ascending:false}).limit(30),
+  adminSb.from('business_requests').select('id,business_name,contact_name,phone,business_type,status,created_at').in('status',['new']).order('created_at',{ascending:false}).limit(30)]);
+  ozet={isletmeler:bz||[],odemeler:(od||[]).map(o=>({...o,isletme:o.businesses?.name||''})),talepler:tl||[]};}
+ return NextResponse.json({ozet,cihazlar:c||[],kilitli:!!k,kilitSebep:k?.sebep||'',kod:await kodDurum(),rpId:rpBilgi(req).rpId,kullanici:u.id});}
 export async function POST(req){let u;try{u=await requireAdmin(req,{kilitServis:true});}catch(e){return hata(e.message,401);}
  const x=await req.json().catch(()=>({}));
  try{
